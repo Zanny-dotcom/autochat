@@ -1,0 +1,6 @@
+data/
+dist/data/
+tests/data/
+tests/artifacts/
+*.tmp
+*.log
