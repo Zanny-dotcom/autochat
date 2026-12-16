@@ -3,6 +3,7 @@
 try {
     SetTimer(replayApplication.tickCallback, 0)
     replayApplication.overlay.SetOpacity(100)
+    replayApplication.overlay.multiplier.Value := "5"
     Sleep(200)
     CaptureOverlay("stopped")
     replayApplication.mode := "waiting"
@@ -16,6 +17,11 @@ try {
     CaptureOverlay("settings")
     replayApplication.overlay.settingsView.Cancel()
     Sleep(350)
+    replayApplication.calculator.multiplier := 5
+    replayApplication.calculator.ShowResult("432K")
+    Sleep(150)
+    CaptureOverlay("calculator", replayApplication.calculator.resultWindow)
+    replayApplication.calculator.CloseResult()
     FileAppend("PASS: overlay previews saved.`n", "*")
     ExitApp(0)
 } catch as failure {
@@ -23,10 +29,12 @@ try {
     ExitApp(1)
 }
 
-CaptureOverlay(name) {
+CaptureOverlay(name, previewWindow := 0) {
     global replayApplication
-    hwnd := replayApplication.overlay.window.Hwnd
-    replayApplication.overlay.window.GetClientPos(,, &captureWidth, &captureHeight)
+    if !previewWindow
+        previewWindow := replayApplication.overlay.window
+    hwnd := previewWindow.Hwnd
+    previewWindow.GetClientPos(,, &captureWidth, &captureHeight)
     dc := DllCall("GetDC", "Ptr", hwnd, "Ptr")
     memory := DllCall("CreateCompatibleDC", "Ptr", dc, "Ptr")
     hBitmap := DllCall("CreateCompatibleBitmap", "Ptr", dc, "Int", captureWidth, "Int", captureHeight, "Ptr")

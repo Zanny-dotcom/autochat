@@ -65,11 +65,16 @@ class DiamondPainter {
     }
     Render(mode, phase) {
         bitmap := 0, g := 0, result := 0
-        DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", 144, "Int", 94,
+        DllCall("gdiplus\GdipCreateBitmapFromScan0", "Int", 144, "Int", 62,
             "Int", 0, "Int", 0x26200A, "Ptr", 0, "Ptr*", &bitmap)
         DllCall("gdiplus\GdipGetImageGraphicsContext", "Ptr", bitmap, "Ptr*", &g)
         DllCall("gdiplus\GdipSetSmoothingMode", "Ptr", g, "Int", 4)
         DllCall("gdiplus\GdipGraphicsClear", "Ptr", g, "UInt", 0xFF101824)
+        transform := 0
+        DllCall("gdiplus\GdipCreateMatrix2", "Float", 0.62, "Float", 0, "Float", 0,
+            "Float", 0.62, "Float", 27.36, "Float", 2, "Ptr*", &transform)
+        DllCall("gdiplus\GdipSetWorldTransform", "Ptr", g, "Ptr", transform)
+        DllCall("gdiplus\GdipDeleteMatrix", "Ptr", transform)
         running := mode = "playing" || mode = "waiting" || mode = "arming" || mode = "preparing"
         recording := mode = "recording"
         rgb := running ? 0x36FF98 : recording ? 0xFFBE46 : 0xFF4A68
@@ -127,7 +132,7 @@ class ReplayOverlay {
         this.phase := 0.0
         this.passThrough := false
         this.settingsView := 0
-        this.window := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale +E0x08000000", "Diamond Replay")
+        this.window := Gui("+AlwaysOnTop -Caption +ToolWindow -DPIScale", "Diamond Replay")
         this.window.BackColor := "101824"
         this.window.MarginX := 0, this.window.MarginY := 0
         this.window.SetFont("s9 cDDE8F5", "Segoe UI")
@@ -137,18 +142,27 @@ class ReplayOverlay {
         this.window.SetFont("s16 Norm c8FA9BC", "Segoe UI Symbol")
         this.gear := this.window.AddText("x167 y5 w27 h29 Center +0x100", Chr(0x2699))
         this.gear.OnEvent("Click", (*) => app.OpenSettings())
-        this.picture := this.window.AddPicture("x28 y32 w144 h94 +0xE", "")
+        this.picture := this.window.AddPicture("x28 y26 w144 h62 +0xE", "")
         this.picture.OnEvent("Click", ObjBindMethod(this, "Drag"))
         this.window.SetFont("s10 Bold cFF7287", "Segoe UI")
-        this.status := this.window.AddText("x10 y126 w180 h21 Center", "STOPPED")
+        this.status := this.window.AddText("x10 y87 w180 h21 Center", "STOPPED")
         this.window.SetFont("s8 Norm cA9BAD0", "Segoe UI")
-        this.detail := this.window.AddText("x6 y148 w188 h16 Center", "Press Ctrl + A to record")
+        this.detail := this.window.AddText("x6 y109 w188 h16 Center", "Press Ctrl + A to record")
         this.window.SetFont("s8 Bold c91F3C4", "Segoe UI")
-        this.start := this.window.AddText("x12 y172 w84 h22 Center +0x100 +0x200 Background1C3B36", "START")
+        this.start := this.window.AddText("x12 y130 w84 h22 Center +0x100 +0x200 Background1C3B36", "START")
         this.window.SetFont("cFF9CAD")
-        this.stop := this.window.AddText("x104 y172 w84 h22 Center +0x100 +0x200 Background352432", "STOP")
+        this.stop := this.window.AddText("x104 y130 w84 h22 Center +0x100 +0x200 Background352432", "STOP")
         this.start.OnEvent("Click", (*) => app.ArmPlayback())
         this.stop.OnEvent("Click", (*) => app.Stop())
+        this.window.SetFont("s8 Norm c91A7BC", "Segoe UI")
+        this.window.AddText("x12 y161 w47 h18", "MULT. " Chr(0x00D7))
+        this.window.SetFont("s9 cE7F1FA")
+        this.multiplier := this.window.AddEdit("x64 y157 w124 h23 -Theme -E0x200 Background25384B", app.config.multiplier)
+        this.multiplierSaveCallback := ObjBindMethod(this, "SaveMultiplier")
+        this.multiplier.OnEvent("Change", (*) => SetTimer(this.multiplierSaveCallback, -500))
+        this.window.SetFont("s8 c91A7BC")
+        this.calcHint := this.window.AddText("x6 y183 w188 h16 Center +0x100", "Ctrl + Q: read one number")
+        this.calcHint.OnEvent("Click", (*) => app.calculator.Begin())
         this.window.OnEvent("ContextMenu", ObjBindMethod(this, "Menu"))
         this.window.OnEvent("Close", (*) => this.HandleClose())
         this.window.OnEvent("Escape", (*) => this.HandleEscape())
@@ -171,6 +185,16 @@ class ReplayOverlay {
         this.Update()
     }
     SetOpacity(percent) => WinSetTransparent(Round((this.app.settingsWindow ? Max(94, percent) : percent)*255/100), this.window)
+    SaveMultiplier() {
+        try NumberValue.Parse(this.multiplier.Value)
+        catch {
+            this.calcHint.Text := "Enter a valid multiplier"
+            return
+        }
+        this.app.config.multiplier := this.multiplier.Value
+        this.app.SaveConfig()
+        this.calcHint.Text := "Ctrl + Q: read one number"
+    }
     OpenSettings() {
         if !this.settingsView
             this.settingsView := ReplaySettings(this)
@@ -260,6 +284,7 @@ class ReplayOverlay {
         this.start.Enabled := app.recording.Usable && !app.enabled && app.mode != "recording"
     }
     Close() {
+        SetTimer(this.multiplierSaveCallback, 0)
         if this.settingsView
             this.settingsView.Dispose()
         old := SendMessage(0x172, 0, 0, this.picture.Hwnd)

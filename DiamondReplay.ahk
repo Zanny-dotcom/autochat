@@ -5,6 +5,7 @@
 #Include %A_LineFile%\..\lib\Input.ahk
 #Include %A_LineFile%\..\lib\Overlay.ahk
 #Include %A_LineFile%\..\lib\Settings.ahk
+#Include %A_LineFile%\..\lib\Calculator.ahk
 
 ; Physical screen pixels on every display, independent of desktop scaling.
 try DllCall("SetThreadDpiAwarenessContext", "Ptr", -4, "Ptr")
@@ -48,6 +49,7 @@ class ReplayApp {
         this.engine := PlaybackEngine(this.sink)
         this.gesture := MovementGesture(this.config.shakeSeconds*1000)
         this.overlay := ReplayOverlay(this)
+        this.calculator := ScreenNumberCalculator(this)
         this.monitor := MouseMonitor(this)
         this.BindKeys()
         this.keyboard := PhysicalKeyboard()
@@ -69,13 +71,16 @@ class ReplayApp {
     LoadConfig() {
         p := this.configPath
         config := {minutes: 2, opacity: 50, shakeSeconds: 0.5,
-            recordKey: "^a", playKey: "^s", stopKey: "F7", x: "", y: ""}
-        for key in ["minutes", "opacity", "shakeSeconds", "recordKey", "playKey", "stopKey", "x", "y"] {
+            recordKey: "^a", playKey: "^s", stopKey: "F7", multiplier: "1", x: "", y: ""}
+        for key in ["minutes", "opacity", "shakeSeconds", "recordKey", "playKey", "stopKey", "multiplier", "x", "y"] {
             try config.%key% := IniRead(p, "Settings", key, config.%key%)
         }
         config.minutes := IsNumber(config.minutes) ? ReplayMath.Clamp(Round(config.minutes),1,59) : 2
         config.opacity := IsNumber(config.opacity) ? ReplayMath.Clamp(Round(config.opacity),20,100) : 50
         config.shakeSeconds := IsNumber(config.shakeSeconds) ? ReplayMath.Clamp(config.shakeSeconds,0.5,10) : 0.5
+        try NumberValue.Parse(config.multiplier)
+        catch
+            config.multiplier := "1"
         if !IsNumber(config.x) || !IsNumber(config.y)
             config.x := "", config.y := ""
         return config
@@ -83,7 +88,7 @@ class ReplayApp {
     SaveConfig() {
         temp := this.configPath ".tmp"
         try {
-            for key in ["minutes", "opacity", "shakeSeconds", "recordKey", "playKey", "stopKey", "x", "y"]
+            for key in ["minutes", "opacity", "shakeSeconds", "recordKey", "playKey", "stopKey", "multiplier", "x", "y"]
                 IniWrite(this.config.%key%, temp, "Settings", key)
             FileMove(temp, this.configPath, true)
         } catch as err {
@@ -97,6 +102,7 @@ class ReplayApp {
         try {
             for pair in [[this.config.recordKey, ObjBindMethod(this, "BeginRecording")],
                 [this.config.playKey, ObjBindMethod(this, "ArmPlayback")],
+                ["^q", ObjBindMethod(this.calculator, "Begin")],
                 [this.config.stopKey, ObjBindMethod(this, "Stop")]] {
                 key := (pair[1] = this.config.stopKey ? "$*" : "$") pair[1]
                 Hotkey(key, pair[2], "On")
@@ -122,7 +128,9 @@ class ReplayApp {
     }
     Held(key) => this.keyboard.Held(key)
     BeginRecording(*) {
-        if this.recordLatch || this.settingsWindow
+        if this.config.recordKey = "^a" && this.SelectInputText()
+            return
+        if this.recordLatch || this.settingsWindow || this.calculator.Busy
             return
         if this.mode = "recording" {
             this.recordLatch := true
@@ -196,7 +204,7 @@ class ReplayApp {
                 return
             this.playLatch := true
         }
-        if this.enabled || this.mode = "recording" || this.settingsWindow
+        if this.enabled || this.mode = "recording" || this.settingsWindow || this.calculator.Busy
             return
         if !this.recording.Usable {
             this.Notify("Record a movement first")
@@ -245,6 +253,8 @@ class ReplayApp {
     }
     Tick() {
         try {
+            if !this.Held("q")
+                this.calculator.latch := false
             if this.recordBase != "" && !this.Held(this.recordBase)
                 this.recordLatch := false
             if !this.Held(this.ParseShortcut(this.config.playKey).primary)
@@ -289,6 +299,8 @@ class ReplayApp {
         }
     }
     Stop(*) {
+        if this.HasOwnProp("calculator") && this.calculator.Busy
+            this.calculator.Cancel()
         this.generation += 1
         this.enabled := false
         this.stopRequested := false
@@ -303,6 +315,17 @@ class ReplayApp {
     Notify(message) {
         this.notice := message
         this.noticeUntil := WindowsMouse.Now()+5000
+    }
+    SelectInputText() {
+        if !WinActive(this.overlay.window) && !(this.calculator.resultWindow && WinActive(this.calculator.resultWindow))
+            return false
+        focused := DllCall("GetFocus", "Ptr")
+        if focused && (focused = this.overlay.multiplier.Hwnd
+            || (this.calculator.resultWindow && focused = this.calculator.quantity.Hwnd)) {
+            SendMessage(0xB1, 0, -1, focused)
+            return true
+        }
+        return false
     }
     RestartAsAdministrator(*) {
         if A_IsAdmin {
@@ -329,6 +352,7 @@ class ReplayApp {
             return
         }
         this.Stop()
+        this.calculator.CloseResult()
         this.overlay.OpenSettings()
     }
     Cleanup(*) {
@@ -340,6 +364,7 @@ class ReplayApp {
         if this.mode = "recording"
             try this.FinishRecording()
         try this.keyboard.Close()
+        try this.calculator.Close()
         try this.overlay.Close()
         DllCall("winmm\timeEndPeriod", "UInt", 1)
     }

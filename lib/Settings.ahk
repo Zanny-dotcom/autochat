@@ -193,13 +193,13 @@ class ReplaySettings {
             "Int", Round(20+20*(w-200)/220), "Int", Round(20+20*(w-200)/220), "Ptr")
         if !DllCall("SetWindowRgn", "Ptr", this.window.Hwnd, "Ptr", region, "Int", true)
             DllCall("DeleteObject", "Ptr", region)
-        this.overlay.picture.Move(Round((w-144)/2), Round((h-94)/2))
+        this.overlay.picture.Move(Round((w-144)/2), Round((h-62)/2))
         WinSetTransparent(Round(this.fromAlpha+(this.toAlpha-this.fromAlpha)*tall), this.window)
         if t < 1
             return
         SetTimer(this.motionCallback, 0)
         this.animating := false
-        this.overlay.picture.Move(28, 32)
+        this.overlay.picture.Move(28, 26)
         this.overlay.picture.Visible := false
         if this.opening {
             for control in this.controls
@@ -208,7 +208,7 @@ class ReplaySettings {
         } else {
             this.app.settingsWindow := 0
             this.app.BindKeys()
-            WinSetExStyle("+0x08000000", this.window)
+            WinSetExStyle("-0x08000000", this.window)
             for control in this.overlay.mainControls
                 control.Visible := true
             this.overlay.Update()
@@ -246,6 +246,12 @@ class ReplaySettings {
             return
         }
         keys := [this.record.Value, this.play.Value, this.stop.Value]
+        for shortcut in keys {
+            if StrLower(shortcut) = "^q" {
+                this.Invalid("Ctrl + Q is reserved for the screen calculator.", this.record)
+                return
+            }
+        }
         if !keys[1] || !keys[2] || !keys[3] || StrLower(keys[1]) = StrLower(keys[2])
             || StrLower(keys[1]) = StrLower(keys[3]) || StrLower(keys[2]) = StrLower(keys[3]) {
             this.Invalid("Choose three different, non-empty shortcuts.", this.record)

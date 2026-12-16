@@ -158,17 +158,12 @@ try {
     replayApplication.OpenSettings()
     Sleep(450)
     form := replayApplication.settingsWindow
-    edits := [], shortcutControls := []
-    for formControl in form {
-        if formControl.Type = "Edit"
-            edits.Push(formControl)
-        if formControl.Type = "Hotkey"
-            shortcutControls.Push(formControl)
-        if formControl.Type = "Button" && formControl.Text = "Save"
-            saveButton := formControl
-    }
+    settingsView := replayApplication.overlay.settingsView
+    edits := [settingsView.minutes, settingsView.opacity, settingsView.shake]
+    shortcutControls := [settingsView.record, settingsView.play, settingsView.stop]
+    saveButton := settingsView.saveButton
     edits[1].Value := 3, edits[2].Value := 60, edits[3].Value := 0.75
-    shortcutControls[1].Value := "^q", shortcutControls[2].Value := "^w", shortcutControls[3].Value := "F9"
+    shortcutControls[1].Value := "^e", shortcutControls[2].Value := "^w", shortcutControls[3].Value := "F9"
     ControlClick(saveButton.Hwnd)
     Sleep(350)
     Require(!replayApplication.settingsWindow, "Settings Save closes the dialog")
@@ -177,7 +172,7 @@ try {
         "Numeric settings retain fractional seconds")
     Require(replayApplication.LoadConfig().shakeSeconds = 0.75,
         "Fractional movement time survives save and reload")
-    Require(replayApplication.config.recordKey = "^q" && replayApplication.config.playKey = "^w"
+    Require(replayApplication.config.recordKey = "^e" && replayApplication.config.playKey = "^w"
         && replayApplication.config.stopKey = "F9", "Custom shortcuts are rebound")
     Require(IniRead(replayApplication.configPath,"Settings","minutes") = 3,
         "Settings persist on disk")

@@ -42,6 +42,7 @@ Invoke-CheckedProcess $interpreter @('/ErrorStdOut', (Join-Path $workspace 'test
 Invoke-CheckedProcess $interpreter @('/ErrorStdOut', (Join-Path $workspace 'tests\UiSmoke.ahk'), '--test') 'ui-tests'
 Invoke-CheckedProcess $interpreter @('/ErrorStdOut', (Join-Path $workspace 'tests\AppFlow.ahk'), '--test') 'app-flow-tests'
 Invoke-CheckedProcess $interpreter @('/ErrorStdOut', (Join-Path $workspace 'tests\RecordingFocus.ahk'), '--test') 'recording-focus-tests'
+Invoke-CheckedProcess $interpreter @('/ErrorStdOut', (Join-Path $workspace 'tests\Calculator.ahk'), '--test') 'calculator-tests'
 if ($NativeInputTest) {
     Invoke-CheckedProcess $interpreter @('/ErrorStdOut', (Join-Path $workspace 'tests\NativeInput.ahk')) 'native-tests'
     Invoke-CheckedProcess $interpreter @('/ErrorStdOut', (Join-Path $workspace 'tests\NativeCapture.ahk'), '--test') 'native-capture-tests'
